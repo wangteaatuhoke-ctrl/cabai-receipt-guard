@@ -57,8 +57,15 @@ def sync_box(ledger):
         ledger.record(v)
         checked.append({"file": e["name"], "status": v["status"],
                         "reasons": v["reasons"]})
+    # Existing ledger -> upload a new version, never a 409 name clash.
+    existing_id = None
+    st, lst = connectors.box_list_folder(base, conn, cabai_id)
+    if st == 200 and isinstance(lst, dict):
+        for e in lst.get("entries", []):
+            if e.get("type") == "file" and e.get("name") == "cabai-ledger.md":
+                existing_id = e["id"]
     up_status, up_body = connectors.box_upload_text(
         base, conn, "cabai-ledger.md", ledger.report_markdown(),
-        folder_id=cabai_id)
+        folder_id=cabai_id, existing_file_id=existing_id)
     return {"ok": up_status in (200, 201), "checked": checked,
             "upload_status": up_status, "upload": str(up_body)[:300]}

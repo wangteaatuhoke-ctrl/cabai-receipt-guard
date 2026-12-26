@@ -87,7 +87,7 @@ def openrouter_summarise(gateway_base, connection_id, model, prompt):
                       "max_tokens": 200})
 
 
-def box_upload_text(gateway_base, connection_id, name, text, folder_id="0"):
+def box_upload_text(gateway_base, connection_id, name, text, folder_id="0", existing_file_id=None):
     """Multipart upload; attributes part BEFORE file part (gateway rule)."""
     import uuid
     boundary = "cabai" + uuid.uuid4().hex
@@ -100,11 +100,17 @@ def box_upload_text(gateway_base, connection_id, name, text, folder_id="0"):
         f"Content-Type: text/markdown\r\n\r\n{text}\r\n"
         f"--{boundary}--\r\n").encode()
     url = f"{gateway_base}/box/{connection_id}/upload/files/content"
+    if existing_file_id:
+        url = (f"{gateway_base}/box/{connection_id}"
+               f"/upload/files/{existing_file_id}/content")
     req = urllib.request.Request(
         url, data=body, method="POST",
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return resp.status, resp.read().decode("utf-8", "replace")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.status, resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
 
 
 def deepgram_transcribe_bytes(gateway_base, connection_id, audio,
