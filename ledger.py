@@ -42,6 +42,6 @@ class Ledger:
         for merchant, amount, status, reasons in rows:
             lines.append(f"- [{status}] {merchant} — Rp{(amount or 0):,} {reasons}")
         lines += ["", "Verdicts are deterministic code. "
-                  "No API key lives on the Sprite; Box/Deepgram/OpenRouter "
+                  "No provider API key lives on the Sprite (only an owner auth token); Box/Deepgram/OpenRouter "
                   "are reached through Sprites connectors."]
         return "\n".join(lines) + "\n"

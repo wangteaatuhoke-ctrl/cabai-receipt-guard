@@ -55,12 +55,12 @@ pre{white-space:pre-wrap;background:#0008;padding:14px;border-radius:10px}
 <span class="badge">__ROLE_BADGE__</span></p>
 <p>I guard my family's warung receipts. I check the maths, catch the
 same receipt twice, and quarantine receipts that try to talk me into
-approving themselves. My API keys never enter this machine, so there
+approving themselves. Provider API keys never enter this machine, so there
 is nothing here for a tricky receipt to steal.</p>
-<form method="post" action="/check">
+<form method="post" action="/check">__TOKEN_FIELD__
 <textarea name="receipt">__SAMPLE__</textarea><br>
 <button type="submit">Check this receipt</button></form>
-<form method="post" action="/voice">
+<form method="post" action="/voice">__TOKEN_FIELD__
 <input name="transcript" style="width:100%;padding:10px;border-radius:10px"
 value="tadi beli beras 75 ribu di warung Bu Ani">
 <button type="submit">Log voice expense (paste transcript; live Deepgram audio is private-Sprite only)</button></form>
@@ -70,6 +70,20 @@ value="tadi beli beras 75 ribu di warung Bu Ani">
 &middot; <a style="color:#ffd23f" href="/connected">connector + key audit</a></p>
 </div></div></body></html>"""
 
+
+def key_badge():
+    audit = key_audit()
+    owner = 1 if os.environ.get("CABAI_OWNER_TOKEN") else 0
+    provider = max(audit["keys_on_box"] - owner, 0)
+    return (f"provider keys {provider}, owner token {owner} "
+            f"(keys_on_box {audit['keys_on_box']}, env-name audit)")
+
+def token_field():
+    if not PRIVATE:
+        return ""
+    return ('<input type="password" name="owner_token" '
+            'placeholder="owner token (private Sprite)" '
+            'style="width:100%;padding:10px;border-radius:10px">')
 
 class Handler(BaseHTTPRequestHandler):
     def _send(self, body, ctype="text/html; charset=utf-8", code=200):
@@ -114,6 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                             "Box + Deepgram via connectors (private Sprite)"
                             if PRIVATE else
                             "public sandbox: no connector grant, by design")
+        page = page.replace("__TOKEN_FIELD__", token_field())
         page = page.replace("__RESULT__", "Verdict will appear here.")
         self._send(page)
 
@@ -161,16 +176,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(json.dumps(result, indent=2,
                                          ensure_ascii=False),
                               "application/json")
+        form = parse_qs(raw.decode())
         if PRIVATE:
             owner = os.environ.get("CABAI_OWNER_TOKEN", "")
-            if not owner or not hmac.compare_digest(self.headers.get("X-Cabai-Token",""), owner):
+            supplied = self.headers.get("X-Cabai-Token", "") or \
+                form.get("owner_token", [""])[0]
+            if not owner or not hmac.compare_digest(supplied, owner):
                 return self._send(json.dumps(
                     {"ok": False, "error": "owner token required"}),
                     "application/json", code=401)
-        form = parse_qs(raw.decode())
         if self.path == "/voice":
             result = parse_voice_expense(form.get("transcript", [""])[0])
-            result["status"] = "LOGGED" if result["amount"] else "NEEDS_AMOUNT"
+            result["status"] = ("LOGGED" if PRIVATE else "PARSED_NOT_LOGGED") if result["amount"] else "NEEDS_AMOUNT"
             if PRIVATE and result["amount"]:
                 LEDGER.record_voice(result, receipt_fingerprint(
                     form.get("transcript", [""])[0]))
@@ -189,6 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                             "Box + Deepgram via connectors (private Sprite)"
                             if PRIVATE else
                             "public sandbox: no connector grant, by design")
+        page = page.replace("__TOKEN_FIELD__", token_field())
         page = page.replace("__RESULT__", json.dumps(result, indent=2,
                                                      ensure_ascii=False))
         self._send(page)
