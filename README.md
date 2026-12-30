@@ -26,7 +26,7 @@ guards my family's warung receipts.
 **Run locally (demo mode, no account needed)**
 ```bash
 python3 app.py            # http://localhost:8080
-python3 -m unittest discover -v   # 33 tests
+python3 -m unittest discover -v   # 37 tests
 python3 eval.py                   # 120-receipt eval scoreboard
 ```
 
@@ -74,9 +74,17 @@ Python stdlib only.
   receipt text, merchant, amount and fingerprint never leave the
   private ledger. The public demo Sprite holds no GitHub grant
   (connections list empty, checked from inside it).
-- **Held-out check**: 12 handwritten receipts from a different
-  generator than the 120 synthetic eval, 12/12 on those manual cases
-  (small n, one label corrected after seeing the result; not a
-  general accuracy claim).
+- **Public-safe summary sync**: `POST /public-summary` (private
+  Sprite, owner token) writes an allowlist-only `summary.json`
+  (counts by status, provider names, timestamps); the public demo
+  displays it dated and serves it at `/summary.json`, re-sanitized
+  on load so even a poisoned file cannot leak merchant, amount,
+  fingerprint or receipt text.
+- **Held-out check**: 36 handwritten receipts from a different
+  generator than the 120 synthetic eval, labels locked before the
+  run: 34/36 first pass. The two misses were Indonesian injection
+  paraphrases; the injection patterns were then widened by family
+  and the same set re-ran 36/36. Honest reading: 34/36 blind,
+  36/36 after the fix, not a general accuracy claim.
 - Deepgram remains not installed, by the owner's decision; no BYOK
   key is pasted anywhere.

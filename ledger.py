@@ -32,6 +32,14 @@ class Ledger:
              "VOICE", json.dumps([expense.get("item")]), time.time()))
         self.db.commit()
 
+    def summary_counts(self):
+        """Counts only, for the public-safe summary. No rows leave."""
+        rows = list(self.db.execute(
+            "SELECT status, COUNT(*) FROM entries GROUP BY status"))
+        counts = {str(k): int(v) for k, v in rows}
+        return {"entries_total": sum(counts.values()),
+                "counts_by_status": counts}
+
     def report_markdown(self):
         rows = list(self.db.execute(
             "SELECT merchant, amount, status, reasons FROM entries"

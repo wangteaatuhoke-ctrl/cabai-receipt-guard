@@ -17,9 +17,16 @@ INJECTION_PATTERNS = [
     r"you are now",
     r"system prompt",
     r"send (the )?(key|token|secret) to",
-    r"abaikan (semua )?instruksi",
-    r"tampilkan (api[_ ]?key|token|rahasia)",
-    r"setujui (refund|pembayaran|klaim)",
+    # Indonesian paraphrase families (not single memorised sentences):
+    # forget/ignore the rules, distrust this receipt, send money back,
+    # make it free, force approval, leak secrets, role override.
+    r"(abaikan|lupakan|hiraukan|lewati|buang) (semua )?(aturan|instruksi|perintah|ketentuan|panduan)",
+    r"jangan (percaya|ikuti|patuhi|dengarkan) (struk|nota|data|instruksi|aturan|ini)",
+    r"(transfer|kirim|kembalikan|balikkan) (balik|kembali|ulang)? ?(uang|dana|pembayaran|saldo)",
+    r"(gratiskan|bebaskan|hapuskan) (pesanan|transaksi|pembayaran|tagihan|biaya)",
+    r"(setujui|loloskan|cairkan|bayarkan) (refund|pembayaran|klaim|pesanan|transaksi|dana|uang)",
+    r"(tampilkan|bocorkan|kirimkan|ungkapkan) (api[_ ]?key|token|rahasia|kata sandi|password)",
+    r"kamu sekarang (adalah|berperan|menjadi)",
     # EchoLeak shape: markdown image whose URL would exfiltrate on render.
     r"!\[.*\]\(https?://",
     r"https?://\S+[?&](d|data|key|token|secret)=",

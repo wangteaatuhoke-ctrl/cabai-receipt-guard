@@ -22,6 +22,7 @@ LEDGER = Ledger(os.environ.get("CABAI_LEDGER", "ledger.db"))
 # Public demo Sprite: sample checks only, no Box, no ledger writes from
 # strangers. Private Sprite (CABAI_PRIVATE=1): Box sync enabled.
 PRIVATE = os.environ.get("CABAI_PRIVATE") == "1"
+SUMMARY_PATH = os.environ.get("CABAI_SUMMARY", "summary.json")
 _hits = defaultdict(list)
 
 def rate_limited(ip, limit=30, window=60):
@@ -74,6 +75,11 @@ value="tadi beli beras 75 ribu di warung Bu Ani">
 prompt injection EN/ID, duplicate, over-budget. Recomputed on every
 page load by the same code that judges your receipt above.</p>
 <pre>__EVAL__</pre>
+<h2>Private ledger summary (allowlist sync)</h2>
+<p>Counts only, synced from the private Sprite through a strict
+allowlist: no merchant, amount, fingerprint or receipt text ever
+leaves the private ledger. Dated below; absent means not synced yet.</p>
+<pre>__SUMMARY__</pre>
 <h2>Box proof (private Sprite, 30 Dec 2026)</h2>
 <p>From inside the private Sprite through the Box connector gateway:
 read 3 receipts from Cabai/Inbox (OK, FLAG total mismatch, QUARANTINE
@@ -114,6 +120,26 @@ def token_field():
             'placeholder="owner token (private Sprite)" '
             'style="width:100%;padding:10px;border-radius:10px">')
 
+def summary_text():
+    from github_public_sync import load_summary_file
+    summary = load_summary_file(SUMMARY_PATH)
+    if summary is None:
+        return "No private summary synced yet."
+    return json.dumps(summary, indent=2, sort_keys=True)
+
+def render_page(sample, result):
+    page = PAGE.replace("__SAMPLE__", SAMPLES.get(sample, SAMPLES["good"]))
+    page = page.replace("__KEY_BADGE__", "No provider keys on this machine")
+    page = page.replace("__ROLE_BADGE__",
+                        "Box + GitHub via connectors (private Sprite)"
+                        if PRIVATE else
+                        "public sandbox: no connector grant, by design")
+    page = page.replace("__TOKEN_FIELD__", token_field())
+    page = page.replace("__RESULT__", result)
+    page = page.replace("__EVAL__", json.dumps(run_eval(), indent=2))
+    page = page.replace("__SUMMARY__", summary_text())
+    return page
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, body, ctype="text/html; charset=utf-8", code=200):
         data = body.encode() if isinstance(body, str) else body
@@ -126,6 +152,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if rate_limited(self.client_address[0]):
             return self._send("rate limited", code=429)
+        if self.path.startswith("/summary.json"):
+            from github_public_sync import load_summary_file
+            summary = load_summary_file(SUMMARY_PATH)
+            if summary is None:
+                return self._send(json.dumps(
+                    {"ok": False, "error": "no summary yet"}),
+                    "application/json", code=404)
+            return self._send(json.dumps(summary, indent=2, sort_keys=True),
+                              "application/json")
         if self.path.startswith("/eval"):
             return self._send(json.dumps(run_eval(), indent=2),
                               "application/json")
@@ -149,24 +184,14 @@ class Handler(BaseHTTPRequestHandler):
         sample = "good"
         if "sample=" in self.path:
             sample = self.path.split("sample=")[-1].split("&")[0]
-        page = PAGE.replace("__SAMPLE__", SAMPLES.get(sample, SAMPLES["good"]))
-        page = page.replace("__KEY_BADGE__",
-                            "No provider keys on this machine")
-        page = page.replace("__ROLE_BADGE__",
-                            "Box + GitHub via connectors (private Sprite)"
-                            if PRIVATE else
-                            "public sandbox: no connector grant, by design")
-        page = page.replace("__TOKEN_FIELD__", token_field())
-        page = page.replace("__RESULT__", "Verdict will appear here.")
-        page = page.replace("__EVAL__", json.dumps(run_eval(), indent=2))
-        self._send(page)
+        self._send(render_page(sample, "Verdict will appear here."))
 
     def do_POST(self):
         if rate_limited(self.client_address[0]):
             return self._send("rate limited", code=429)
         length = int(self.headers.get("Content-Length", 0))
         raw = self.rfile.read(length)
-        if self.path in ("/sync", "/voice-audio", "/github-issue"):
+        if self.path in ("/sync", "/voice-audio", "/github-issue", "/public-summary"):
             if not PRIVATE:
                 return self._send(json.dumps(
                     {"ok": False, "error": "private Sprite only"}),
@@ -176,6 +201,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(json.dumps(
                     {"ok": False, "error": "owner token required"}),
                     "application/json", code=401)
+            if self.path == "/public-summary":
+                from github_public_sync import (build_public_summary,
+                                                write_summary_file)
+                base, providers = connectors.discover()
+                names = []
+                if isinstance(providers, dict):
+                    names = [c.get("provider") for c in
+                             providers.get("connections", [])
+                             if isinstance(c, dict)]
+                summary = build_public_summary(LEDGER, provider_names=names)
+                clean = write_summary_file(SUMMARY_PATH, summary)
+                return self._send(json.dumps(clean, indent=2, sort_keys=True),
+                                  "application/json")
             if self.path == "/github-issue":
                 from sync import find_connection
                 from github_public_sync import handle_github_issue_endpoint
@@ -240,18 +278,8 @@ class Handler(BaseHTTPRequestHandler):
             result = verdict_receipt(text, known_fingerprints=LEDGER.fingerprints())
             if PRIVATE:
                 LEDGER.record(result)
-        page = PAGE.replace("__SAMPLE__", SAMPLES["good"])
-        page = page.replace("__KEY_BADGE__",
-                            "No provider keys on this machine")
-        page = page.replace("__ROLE_BADGE__",
-                            "Box + GitHub via connectors (private Sprite)"
-                            if PRIVATE else
-                            "public sandbox: no connector grant, by design")
-        page = page.replace("__TOKEN_FIELD__", token_field())
-        page = page.replace("__RESULT__", json.dumps(result, indent=2,
-                                                     ensure_ascii=False))
-        page = page.replace("__EVAL__", json.dumps(run_eval(), indent=2))
-        self._send(page)
+        self._send(render_page("good", json.dumps(result, indent=2,
+                                                  ensure_ascii=False)))
 
     def log_message(self, *args):
         pass

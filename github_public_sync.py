@@ -5,6 +5,8 @@ Sprites connector gateway (no Authorization header here), and only when a
 caller explicitly invokes create_github_issue with a granted connection.
 Public summary is strict allowlist: anything not listed never leaves.
 """
+import json
+import os
 import re
 from datetime import datetime, timezone
 
@@ -116,3 +118,37 @@ def handle_github_issue_endpoint(*, private, owner_ok, repo, verdict,
     conn = environ.get("CABAI_GITHUB_CONNECTION_ID") or \
         find_connection(providers, "github")
     return create_github_issue(call, base, conn, repo, verdict)
+
+
+def build_public_summary(ledger, provider_names=(), box_upload_status=None,
+                         last_sync_at=None):
+    """Allowlisted summary from ledger counts only; sanitize is the gate."""
+    raw = dict(ledger.summary_counts())
+    raw.update({"provider_names": list(provider_names),
+                "sprite_role": "private"})
+    if box_upload_status is not None:
+        raw["box_upload_status"] = box_upload_status
+    if last_sync_at is not None:
+        raw["last_sync_at"] = last_sync_at
+    return sanitize_public_summary(raw)
+
+def write_summary_file(path, summary):
+    """Write sanitized summary atomically; returns what was written."""
+    clean = sanitize_public_summary(summary)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(clean, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, path)
+    return clean
+
+def load_summary_file(path):
+    """Load + re-sanitize: a poisoned file still cannot leak fields."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    return sanitize_public_summary(raw)
