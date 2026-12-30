@@ -6,6 +6,8 @@ through Sprites connectors. Locally it runs in demo mode with sample
 receipts, so the whole verdict path is testable before any signup.
 """
 import json
+import sys, os as _os
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import hmac
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -99,6 +101,16 @@ read and issue creation proven live 30 Dec 2026, test issue #1,
 HTTP 201); receipt text, merchant,
 amount and fingerprint never leave the private ledger. This public
 sandbox holds no GitHub grant either.</p>
+<h2>Pinecone proof (private Sprite, 30 Dec 2026)</h2>
+<p>Third connector, BYOK key held in the gateway (name prefix
+cabai-private only, pasted by the owner into the Fly dashboard, never
+in this code): redacted structured features only (status, reason
+codes, amount band, item-count band, coarse category, hour bucket)
+embedded into the cabai-receipt-memory index through the Documents
+API. Proven from inside the private Sprite 30 Dec 2026: documents
+upsert HTTP 202, documents search HTTP 200, nearest neighbour 0.87.
+This public sandbox holds no Pinecone grant and refuses
+/pinecone-memory with 403.</p>
 <p>Try one click:
 <a style="color:#ffd23f" href="/?sample=good">good receipt</a> &middot;
 <a style="color:#ffd23f" href="/?sample=mismatch">wrong total</a> &middot;
@@ -191,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send("rate limited", code=429)
         length = int(self.headers.get("Content-Length", 0))
         raw = self.rfile.read(length)
-        if self.path in ("/sync", "/voice-audio", "/github-issue", "/public-summary"):
+        if self.path in ("/sync", "/voice-audio", "/github-issue", "/public-summary", "/pinecone-memory"):
             if not PRIVATE:
                 return self._send(json.dumps(
                     {"ok": False, "error": "private Sprite only"}),
@@ -225,6 +237,19 @@ class Handler(BaseHTTPRequestHandler):
                     repo=os.environ.get("CABAI_GITHUB_REPO",
                                         "wangteaatuhoke-ctrl/cabai-receipt-guard"),
                     verdict=verdict, discover=connectors.discover,
+                    find_connection=find_connection, call=connectors.call,
+                    environ=os.environ)
+                return self._send(json.dumps(payload, indent=2),
+                                  "application/json", code=code)
+            if self.path == "/pinecone-memory":
+                from sync import find_connection
+                from pinecone_memory import handle_pinecone_memory_endpoint
+                form = parse_qs(raw.decode())
+                verdict = verdict_receipt(form.get("receipt", [""])[0],
+                                          known_fingerprints=LEDGER.fingerprints())
+                code, payload = handle_pinecone_memory_endpoint(
+                    private=PRIVATE, owner_ok=True, verdict=verdict,
+                    discover=connectors.discover,
                     find_connection=find_connection, call=connectors.call,
                     environ=os.environ)
                 return self._send(json.dumps(payload, indent=2),

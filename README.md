@@ -26,7 +26,7 @@ guards my family's warung receipts.
 **Run locally (demo mode, no account needed)**
 ```bash
 python3 app.py            # http://localhost:8080
-python3 -m unittest discover -v   # 37 tests
+python3 -m unittest discover -v   # 44 tests
 python3 eval.py                   # 120-receipt eval scoreboard
 ```
 
@@ -39,10 +39,11 @@ python3 eval.py                   # 120-receipt eval scoreboard
    Its `/connected` lists the gateway providers and `sprite_role`,
    with `keys_on_box: 1` (owner token) inside the env-name audit;
    provider keys are 0. All private POSTs (`/check`, `/voice`, `/sync`,
-   `/voice-audio`, `/github-issue`) require the owner token (`X-Cabai-Token` header
+   `/voice-audio`, `/github-issue`, `/public-summary`,
+   `/pinecone-memory`) require the owner token (`X-Cabai-Token` header
    or the form token field)
    matching env `CABAI_OWNER_TOKEN`; without it they refuse.
-   (`/sync` and `/github-issue` accept the header only.)
+   (`/sync`, `/github-issue`, `/public-summary` and `/pinecone-memory` accept the header only.)
 2. Public demo Sprite: no connector grant at all, sample receipts
    only, rate limited. Its `/connected` says so plainly; an empty
    provider list there is the security design, not a missing setup.
@@ -86,5 +87,17 @@ Python stdlib only.
   paraphrases; the injection patterns were then widened by family
   and the same set re-ran 36/36. Honest reading: 34/36 blind,
   36/36 after the fix, not a general accuracy claim.
-- Deepgram remains not installed, by the owner's decision; no BYOK
-  key is pasted anywhere.
+- **Pinecone connector (BYOK in gateway), proven live 30 Dec 2026**:
+  granted with name prefix `cabai-private` only; the key was pasted by
+  the owner into the Fly dashboard and never entered this code or the
+  Sprite. `POST /pinecone-memory` (private Sprite, owner token) embeds
+  redacted structured features only (status, sanitized reason codes,
+  amount band, item-count band, coarse category, hour bucket — no
+  merchant, exact amount, fingerprint, item names or receipt text)
+  into the `cabai-receipt-memory` index (integrated
+  llama-text-embed-v2, 1024 cosine) through the Documents API and
+  searches neighbours. Proven from inside the private Sprite
+  30 Dec 2026: documents upsert HTTP 202, documents search HTTP 200,
+  nearest neighbour score 0.87. The public demo holds no Pinecone
+  grant (connections empty) and refuses `/pinecone-memory` with 403.
+- Deepgram remains not installed, by the owner's decision.

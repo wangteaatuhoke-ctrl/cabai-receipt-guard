@@ -18,17 +18,25 @@ GATEWAYS = ["http://sprite.internal/v1/gateway",
             "https://api.sprites.dev/v1/gateway"]
 
 
-def _request(url, method="GET", body=None, timeout=10):
+def _request(url, method="GET", body=None, timeout=10, headers=None):
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+    hdrs = {"Content-Type": "application/json"}
+    for k, v in (headers or {}).items():
+        if k.lower() != "authorization":  # gateway owns credentials
+            hdrs[k] = v
+    req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
     # Deliberately no Authorization header. Ever.
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8", "replace")
-        try:
-            return resp.status, json.loads(raw)
-        except json.JSONDecodeError:
-            return resp.status, raw
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+            status = resp.status
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "replace")
+        status = e.code
+    try:
+        return status, json.loads(raw)
+    except json.JSONDecodeError:
+        return status, raw
 
 
 def discover(timeout=5):
@@ -45,9 +53,9 @@ def discover(timeout=5):
     return None, []
 
 
-def call(gateway_base, provider, connection_id, path, method="GET", body=None):
+def call(gateway_base, provider, connection_id, path, method="GET", body=None, headers=None):
     url = f"{gateway_base}/{provider}/{connection_id}/{path.lstrip('/')}"
-    return _request(url, method=method, body=body)
+    return _request(url, method=method, body=body, headers=headers)
 
 
 # --- Box (partner prize $1,500): read receipts, write the ledger back ---
