@@ -11,6 +11,10 @@ from core import verdict_receipt
 
 
 def find_connection(providers, name):
+    if isinstance(providers, dict):
+        for c in providers.get("connections", []):
+            if isinstance(c, dict) and c.get("provider") == name:
+                return c.get("id")
     text = str(providers)
     m = re.search(rf"{name}[^a-z0-9_]{{0,40}}(conn_[a-z0-9]+)", text, re.I)
     return m.group(1) if m else None

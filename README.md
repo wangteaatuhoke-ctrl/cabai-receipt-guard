@@ -7,9 +7,10 @@ guards my family's warung receipts.
 - Checks warung receipts line by line, catches wrong totals and the
   same receipt submitted twice, and flags over-budget days. The **Box**
   Sprites connector gateway is proven answering from inside the private
-  Sprite (HTTP 200, 30 Dec 2026, label `cabai-private-access` only);
-  reading the `Cabai/Inbox` folder and writing the ledger back to Box
-  are the designed flow, with end-to-end proof still to come.
+  Sprite (HTTP 200, 30 Dec 2026, label `cabai-private-access` only).
+  End to end proven 30 Dec 2026 from inside the private Sprite: read
+  three receipts from `Cabai/Inbox` (OK, FLAG total mismatch, QUARANTINE
+  prompt injection) and wrote `cabai-ledger.md` back to Box (upload 201).
 - Indonesian voice expenses via a **Deepgram** connector are planned
   as a strengthening step after the submit package; Deepgram is not
   installed yet and no voice claim is made.
@@ -33,7 +34,7 @@ python3 -m unittest discover -v   # 26 tests
    this Sprite only (deny-by-default policy, label
    `cabai-private-access`). Designed flow: sync receipts from Box
    `Cabai/Inbox` (POST `/sync`) and write the ledger back to Box;
-   gateway proof done, folder/ledger proof pending. Deepgram voice
+   gateway, folder read, and ledger write all proven 30 Dec 2026. Deepgram voice
    (POST `/voice-audio`) is not installed yet.
    Its `/connected` lists the gateway providers and `sprite_role`,
    with `keys_on_box: 1` (owner token) inside the env-name audit;
