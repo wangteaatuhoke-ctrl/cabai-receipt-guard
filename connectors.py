@@ -122,3 +122,12 @@ def deepgram_transcribe_bytes(gateway_base, connection_id, audio,
                                  headers={"Content-Type": content_type})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return resp.status, json.loads(resp.read().decode("utf-8", "replace"))
+
+
+# --- GitHub (OAuth connector, no key): quarantine report as an issue ---
+def github_create_issue(gateway_base, connection_id, repo, title, body):
+    """repo is 'owner/name'. Only ever called from the private Sprite
+    behind the owner token; the OAuth token stays in the gateway."""
+    return call(gateway_base, "github", connection_id,
+                f"repos/{repo}/issues", method="POST",
+                body={"title": title, "body": body})

@@ -26,7 +26,8 @@ guards my family's warung receipts.
 **Run locally (demo mode, no account needed)**
 ```bash
 python3 app.py            # http://localhost:8080
-python3 -m unittest discover -v   # 26 tests
+python3 -m unittest discover -v   # 27 tests
+python3 eval.py                   # 120-receipt eval scoreboard
 ```
 
 **Run on Sprites (two, by design)**
@@ -52,3 +53,18 @@ python3 -m unittest discover -v   # 26 tests
 Live demo: https://cabai-demo-caryz.sprites.app/ (sample receipts, no
 connector grant). Built during Hack-mas (26 Dec 2026 – 1 Jan 2027).
 Python stdlib only.
+
+## Upgrade in place (30 Dec 2026, after submit, same demo/code links)
+- **Eval scoreboard**: `eval.py` + `/eval` — 120 labelled synthetic
+  warung receipts (48 good, 24 total mismatch, 32 prompt injection
+  EN/ID, 8 duplicate, 8 over-budget), fixed seed, recomputed live on
+  the demo page by the same deterministic code. Result 120/120.
+- **Judge-clickable proof**: the public demo page now shows the eval
+  scoreboard and the Box end-to-end proof summary on the first screen,
+  with one-click samples (good / wrong total / injected).
+- **GitHub connector (OAuth, no key)**: code path ready
+  (`connectors.github_create_issue`) for filing a quarantine report as
+  a GitHub issue from the private Sprite. Not claimed live until the
+  OAuth consent and grant are proven from inside the Sprite.
+- Deepgram remains not installed, by the owner's decision; no BYOK
+  key is pasted anywhere.

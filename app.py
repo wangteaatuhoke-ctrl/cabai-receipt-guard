@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
 from core import verdict_receipt, parse_voice_expense, key_audit, receipt_fingerprint
+from eval import run_eval
 import connectors
 from ledger import Ledger
 import time
@@ -68,6 +69,23 @@ value="tadi beli beras 75 ribu di warung Bu Ani">
 <p>Try the injected sample: <a style="color:#ffd23f" href="/?sample=injected">injected</a>
 &middot; <a style="color:#ffd23f" href="/?sample=mismatch">mismatch</a>
 &middot; <a style="color:#ffd23f" href="/connected">connector + key audit</a></p>
+<hr><h2>Eval scoreboard (live, deterministic)</h2>
+<p>120 synthetic warung receipts, fixed seed: good, total mismatch,
+prompt injection EN/ID, duplicate, over-budget. Recomputed on every
+page load by the same code that judges your receipt above.</p>
+<pre>__EVAL__</pre>
+<h2>Box proof (private Sprite, 30 Dec 2026)</h2>
+<p>From inside the private Sprite through the Box connector gateway:
+read 3 receipts from Cabai/Inbox (OK, FLAG total mismatch, QUARANTINE
+prompt injection) and wrote cabai-ledger.md back to Box (upload 201).
+This public sandbox holds no connector grant on purpose, so visitors
+cannot touch the owner's files. Audit it: <a style="color:#ffd23f"
+href="/connected">/connected</a> &middot; <a style="color:#ffd23f"
+href="/eval">/eval</a></p>
+<p>Try one click:
+<a style="color:#ffd23f" href="/?sample=good">good receipt</a> &middot;
+<a style="color:#ffd23f" href="/?sample=mismatch">wrong total</a> &middot;
+<a style="color:#ffd23f" href="/?sample=injected">injected receipt</a></p>
 </div></div></body></html>"""
 
 
@@ -97,6 +115,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if rate_limited(self.client_address[0]):
             return self._send("rate limited", code=429)
+        if self.path.startswith("/eval"):
+            return self._send(json.dumps(run_eval(), indent=2),
+                              "application/json")
         if self.path.startswith("/connected"):
             base, providers = connectors.discover()
             payload = {"gateway": base, "providers": providers,
@@ -126,6 +147,7 @@ class Handler(BaseHTTPRequestHandler):
                             "public sandbox: no connector grant, by design")
         page = page.replace("__TOKEN_FIELD__", token_field())
         page = page.replace("__RESULT__", "Verdict will appear here.")
+        page = page.replace("__EVAL__", json.dumps(run_eval(), indent=2))
         self._send(page)
 
     def do_POST(self):
@@ -202,6 +224,7 @@ class Handler(BaseHTTPRequestHandler):
         page = page.replace("__TOKEN_FIELD__", token_field())
         page = page.replace("__RESULT__", json.dumps(result, indent=2,
                                                      ensure_ascii=False))
+        page = page.replace("__EVAL__", json.dumps(run_eval(), indent=2))
         self._send(page)
 
     def log_message(self, *args):
