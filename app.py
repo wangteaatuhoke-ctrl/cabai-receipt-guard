@@ -63,7 +63,7 @@ is nothing here for a tricky receipt to steal.</p>
 <form method="post" action="/voice">__TOKEN_FIELD__
 <input name="transcript" style="width:100%;padding:10px;border-radius:10px"
 value="tadi beli beras 75 ribu di warung Bu Ani">
-<button type="submit">Log voice expense (paste transcript; live Deepgram audio is private-Sprite only)</button></form>
+<button type="submit">Log voice expense (paste transcript; Deepgram connector not installed yet)</button></form>
 <pre>__RESULT__</pre>
 <p>Try the injected sample: <a style="color:#ffd23f" href="/?sample=injected">injected</a>
 &middot; <a style="color:#ffd23f" href="/?sample=mismatch">mismatch</a>
@@ -102,14 +102,13 @@ class Handler(BaseHTTPRequestHandler):
             payload = {"gateway": base, "providers": providers,
                        "key_audit_env_names_only": key_audit(),
                        "private_mode": PRIVATE,
-                       "sprite_role": ("private: Box + Deepgram connectors "
-                                       "granted to this Sprite only"
+                       "sprite_role": ("private: Box connector proven, granted to this Sprite only; Deepgram not installed yet"
                                        if PRIVATE else
-                                       "public sandbox: no Box/Deepgram "
+                                       "public sandbox: no connector "
                                        "grant on purpose, so visitors "
                                        "cannot touch the owner's files; "
-                                       "the private Sprite holds the "
-                                       "connectors, see the demo video "
+                                       "the private Sprite holds the Box "
+                                       "connector, see the demo video "
                                        "for its /connected evidence"),
                        "note": "no Authorization header is ever sent; "
                                "the gateway holds every credential"}
@@ -122,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
         page = page.replace("__KEY_BADGE__",
                             "No provider keys on this machine")
         page = page.replace("__ROLE_BADGE__",
-                            "Box + Deepgram via connectors (private Sprite)"
+                            "Box via connector (private Sprite); Deepgram not installed yet"
                             if PRIVATE else
                             "public sandbox: no connector grant, by design")
         page = page.replace("__TOKEN_FIELD__", token_field())
@@ -197,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
         page = page.replace("__KEY_BADGE__",
                             "No provider keys on this machine")
         page = page.replace("__ROLE_BADGE__",
-                            "Box + Deepgram via connectors (private Sprite)"
+                            "Box via connector (private Sprite); Deepgram not installed yet"
                             if PRIVATE else
                             "public sandbox: no connector grant, by design")
         page = page.replace("__TOKEN_FIELD__", token_field())
