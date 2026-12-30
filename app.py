@@ -1,7 +1,7 @@
 """Cabai Receipt Guard — ugly-sweater personal agent for Fly.io Hack-mas.
 
 Runs anywhere Python 3 runs (stdlib only). On a Sprite it registers as
-the `http` service on port 8080 and reaches Box / Deepgram / OpenRouter
+the `http` service on port 8080 and reaches Box and GitHub
 through Sprites connectors. Locally it runs in demo mode with sample
 receipts, so the whole verdict path is testable before any signup.
 """
@@ -64,7 +64,7 @@ is nothing here for a tricky receipt to steal.</p>
 <form method="post" action="/voice">__TOKEN_FIELD__
 <input name="transcript" style="width:100%;padding:10px;border-radius:10px"
 value="tadi beli beras 75 ribu di warung Bu Ani">
-<button type="submit">Log voice expense (paste transcript; Deepgram connector not installed yet)</button></form>
+<button type="submit">Log voice expense (paste transcript)</button></form>
 <pre>__RESULT__</pre>
 <p>Try the injected sample: <a style="color:#ffd23f" href="/?sample=injected">injected</a>
 &middot; <a style="color:#ffd23f" href="/?sample=mismatch">mismatch</a>
@@ -82,6 +82,17 @@ This public sandbox holds no connector grant on purpose, so visitors
 cannot touch the owner's files. Audit it: <a style="color:#ffd23f"
 href="/connected">/connected</a> &middot; <a style="color:#ffd23f"
 href="/eval">/eval</a></p>
+<h2>GitHub proof (private Sprite, 30 Dec 2026)</h2>
+<p>Second connector, OAuth, no key: from inside the private Sprite
+through the GitHub connector gateway (name prefix cabai-private only),
+GET /user and GET /repos/wangteaatuhoke-ctrl/cabai-receipt-guard both
+answered HTTP 200 with no Authorization header sent by this code.
+POST /github-issue (private Sprite, owner token) is wired to file a
+quarantine report issue with status and reason codes only (gateway
+read and issue creation proven live 30 Dec 2026, test issue #1,
+HTTP 201); receipt text, merchant,
+amount and fingerprint never leave the private ledger. This public
+sandbox holds no GitHub grant either.</p>
 <p>Try one click:
 <a style="color:#ffd23f" href="/?sample=good">good receipt</a> &middot;
 <a style="color:#ffd23f" href="/?sample=mismatch">wrong total</a> &middot;
@@ -123,13 +134,13 @@ class Handler(BaseHTTPRequestHandler):
             payload = {"gateway": base, "providers": providers,
                        "key_audit_env_names_only": key_audit(),
                        "private_mode": PRIVATE,
-                       "sprite_role": ("private: Box connector proven, granted to this Sprite only; Deepgram not installed yet"
+                       "sprite_role": ("private: Box + GitHub connectors proven, granted to this Sprite only"
                                        if PRIVATE else
                                        "public sandbox: no connector "
                                        "grant on purpose, so visitors "
                                        "cannot touch the owner's files; "
-                                       "the private Sprite holds the Box "
-                                       "connector, see the demo video "
+                                       "the private Sprite holds the Box + GitHub "
+                                       "connectors, see the demo video "
                                        "for its /connected evidence"),
                        "note": "no Authorization header is ever sent; "
                                "the gateway holds every credential"}
@@ -142,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         page = page.replace("__KEY_BADGE__",
                             "No provider keys on this machine")
         page = page.replace("__ROLE_BADGE__",
-                            "Box via connector (private Sprite); Deepgram not installed yet"
+                            "Box + GitHub via connectors (private Sprite)"
                             if PRIVATE else
                             "public sandbox: no connector grant, by design")
         page = page.replace("__TOKEN_FIELD__", token_field())
@@ -155,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send("rate limited", code=429)
         length = int(self.headers.get("Content-Length", 0))
         raw = self.rfile.read(length)
-        if self.path in ("/sync", "/voice-audio"):
+        if self.path in ("/sync", "/voice-audio", "/github-issue"):
             if not PRIVATE:
                 return self._send(json.dumps(
                     {"ok": False, "error": "private Sprite only"}),
@@ -165,6 +176,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(json.dumps(
                     {"ok": False, "error": "owner token required"}),
                     "application/json", code=401)
+            if self.path == "/github-issue":
+                from sync import find_connection
+                from github_public_sync import handle_github_issue_endpoint
+                form = parse_qs(raw.decode())
+                verdict = verdict_receipt(form.get("receipt", [""])[0],
+                                          known_fingerprints=LEDGER.fingerprints())
+                code, payload = handle_github_issue_endpoint(
+                    private=PRIVATE, owner_ok=True,
+                    repo=os.environ.get("CABAI_GITHUB_REPO",
+                                        "wangteaatuhoke-ctrl/cabai-receipt-guard"),
+                    verdict=verdict, discover=connectors.discover,
+                    find_connection=find_connection, call=connectors.call,
+                    environ=os.environ)
+                return self._send(json.dumps(payload, indent=2),
+                                  "application/json", code=code)
             if self.path == "/sync":
                 from sync import sync_box
                 return self._send(json.dumps(sync_box(LEDGER), indent=2),
@@ -218,7 +244,7 @@ class Handler(BaseHTTPRequestHandler):
         page = page.replace("__KEY_BADGE__",
                             "No provider keys on this machine")
         page = page.replace("__ROLE_BADGE__",
-                            "Box via connector (private Sprite); Deepgram not installed yet"
+                            "Box + GitHub via connectors (private Sprite)"
                             if PRIVATE else
                             "public sandbox: no connector grant, by design")
         page = page.replace("__TOKEN_FIELD__", token_field())
